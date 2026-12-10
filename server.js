@@ -40,6 +40,7 @@ const sessions = new Map();
 const challenges = new Map();
 const loginAttempts = new Map();
 const resetTokens = new Map();
+const resetAttempts = new Map();
 const feedbackAttempts = new Map();
 
 const MIME_TYPES = {
@@ -129,6 +130,26 @@ function base32Decode(str) {
     bytes.push(parseInt(bits.slice(i, i + 8), 2));
   }
   return Buffer.from(bytes);
+}
+
+function generateTotpSecret(byteCount = 20) {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const bytes = crypto.randomBytes(byteCount);
+  let bits = '';
+  for (const b of bytes) {
+    bits += b.toString(2).padStart(8, '0');
+  }
+  let out = '';
+  for (let i = 0; i + 5 <= bits.length; i += 5) {
+    out += alphabet[parseInt(bits.slice(i, i + 5), 2)];
+  }
+  return out;
+}
+
+function buildOtpAuthUri(user) {
+  const issuer = 'SAPA NAMBASO';
+  const label = `${issuer}:${user.email}`;
+  return `otpauth://totp/${encodeURIComponent(label)}?secret=${encodeURIComponent(user.totpSecret)}&issuer=${encodeURIComponent(issuer)}&algorithm=SHA1&digits=6&period=30`;
 }
 
 function verifyTotp(secret, code) {
@@ -225,6 +246,7 @@ function sanitizeUser(user) {
 }
 
 function getRequestProto(req) {
+  if (process.env.FORCE_SECURE_COOKIE === '1') return 'https';
   const forwarded = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
   return forwarded === 'https' ? 'https' : 'http';
 }
@@ -394,6 +416,7 @@ async function handleRequest(req, res) {
       userId: user.id,
       otp,
       totpSecret: user.totpSecret,
+      attempts: 0,
       expiresAt: Date.now() + 5 * 60 * 1000
     });
 
@@ -417,6 +440,12 @@ async function handleRequest(req, res) {
     const code = String(body.code || '').trim();
     const valid = code === challenge.otp || verifyTotp(challenge.totpSecret, code);
     if (!valid) {
+      challenge.attempts = (challenge.attempts || 0) + 1;
+      if (challenge.attempts >= MAX_LOGIN_ATTEMPTS) {
+        challenges.delete(String(body.challengeToken || ''));
+        sendJson(res, 429, { error: 'Terlalu banyak percobaan kode 2FA salah. Silakan ulangi proses masuk.' });
+        return;
+      }
       sendJson(res, 401, { error: 'Kode verifikasi dua langkah tidak cocok.' });
       return;
     }
@@ -459,6 +488,20 @@ async function handleRequest(req, res) {
   if (req.method === 'POST' && pathname === '/api/admin/reset-password') {
     const body = parseJsonBody(await readBody(req));
     const email = String(body.email || '').trim().toLowerCase();
+    const attemptKey = `${email}|${rawIp}`;
+    const resetRec = resetAttempts.get(attemptKey) || { count: 0, lockUntil: 0 };
+    if (Date.now() < resetRec.lockUntil) {
+      const waitMin = Math.ceil((resetRec.lockUntil - Date.now()) / 60000);
+      sendJson(res, 429, { error: `Terlalu banyak permintaan reset kata sandi. Coba lagi dalam ${waitMin} menit.` });
+      return;
+    }
+    resetRec.count += 1;
+    if (resetRec.count >= MAX_LOGIN_ATTEMPTS) {
+      resetRec.lockUntil = Date.now() + LOCKOUT_MS;
+      resetRec.count = 0;
+    }
+    resetAttempts.set(attemptKey, resetRec);
+
     const db = loadDatabase();
     const user = db.users.find((u) => u.email.toLowerCase() === email && u.active);
 
@@ -488,10 +531,78 @@ async function handleRequest(req, res) {
       user.passwordHash = hashPassword(body.newPassword);
       saveDatabase(db);
       resetTokens.delete(email);
+      resetAttempts.delete(attemptKey);
       sendJson(res, 200, { ok: true });
       return;
     }
     sendJson(res, 400, { error: 'Aksi reset tidak dikenal.' });
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/admin/account/2fa') {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const otpauthUri = buildOtpAuthUri(auth.user);
+    sendJson(res, 200, {
+      email: auth.user.email,
+      secret: auth.user.totpSecret,
+      otpauthUri,
+      qrSvg: generateQrSvg(otpauthUri)
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/account/2fa/rotate') {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const body = parseJsonBody(await readBody(req));
+    const currentPassword = String(body.currentPassword || '');
+    if (!verifyPassword(currentPassword, auth.user.passwordHash)) {
+      sendJson(res, 401, { error: 'Kata sandi saat ini tidak sesuai.' });
+      return;
+    }
+    const db = loadDatabase();
+    const target = db.users.find((u) => u.id === auth.user.id);
+    if (!target) {
+      sendJson(res, 404, { error: 'Akun petugas tidak ditemukan.' });
+      return;
+    }
+    target.totpSecret = generateTotpSecret();
+    saveDatabase(db);
+    const otpauthUri = buildOtpAuthUri(target);
+    sendJson(res, 200, {
+      ok: true,
+      email: target.email,
+      secret: target.totpSecret,
+      otpauthUri,
+      qrSvg: generateQrSvg(otpauthUri)
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/account/change-password') {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+    const body = parseJsonBody(await readBody(req));
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    if (!verifyPassword(currentPassword, auth.user.passwordHash)) {
+      sendJson(res, 401, { error: 'Kata sandi saat ini tidak sesuai.' });
+      return;
+    }
+    if (!isStrongPassword(newPassword)) {
+      sendJson(res, 400, { error: 'Kata sandi baru minimal 12 karakter dengan huruf besar, huruf kecil, angka, dan simbol.' });
+      return;
+    }
+    const db = loadDatabase();
+    const target = db.users.find((u) => u.id === auth.user.id);
+    if (!target) {
+      sendJson(res, 404, { error: 'Akun petugas tidak ditemukan.' });
+      return;
+    }
+    target.passwordHash = hashPassword(newPassword);
+    saveDatabase(db);
+    sendJson(res, 200, { ok: true });
     return;
   }
 
@@ -746,7 +857,7 @@ async function handleRequest(req, res) {
       role,
       active: true,
       passwordHash: hashPassword(body.password),
-      totpSecret: 'JBSWY3DPEHPK3PXP',
+      totpSecret: generateTotpSecret(),
       createdAt: new Date().toISOString()
     };
     db.users.push(newUser);

@@ -36,7 +36,8 @@
     { id: 'announcements', group: 'Konten Situs Publik', label: 'Berita, Event, dan Pengumuman', icon: 'megaphone' },
     { id: 'extras', group: 'Konten Situs Publik', label: 'Tautan Mitra, FAQ, dan SEO', icon: 'help-circle' },
     { id: 'assets', group: 'Pengaturan dan Aset', label: 'Kelola Foto & Aset', icon: 'image' },
-    { id: 'backup', group: 'Pengaturan dan Aset', label: 'Backup & Pulihkan', icon: 'download' }
+    { id: 'backup', group: 'Pengaturan dan Aset', label: 'Backup & Pulihkan', icon: 'download' },
+    { id: 'security', group: 'Pengaturan dan Aset', label: 'Keamanan Akun & 2FA', icon: 'lock' }
   ];
 
   const LUCIDE_PATHS = {
@@ -73,7 +74,8 @@
     navigation: '<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
     'external-link': '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>',
     search: '<circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>',
-    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>'
+    image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+    lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>'
   };
 
   function lucideIcon(name, size = 18) {
@@ -1795,6 +1797,9 @@
         break;
       case 'backup':
         renderBackupModule();
+        break;
+      case 'security':
+        renderSecurityModule();
         break;
       default:
         state.activeModule = 'analytics';
@@ -5664,6 +5669,144 @@
           submitBtn.disabled = false;
           submitBtn.innerHTML = `${lucideIcon('upload', 16)} Pulihkan Seluruh Data`;
         }
+      }
+    });
+  }
+
+  async function renderSecurityModule() {
+    moduleContent.innerHTML = `
+      <div class="module-header">
+        <div>
+          <h1>Keamanan Akun &amp; Autentikator 2FA</h1>
+          <p class="meta-text" style="margin:0.25rem 0 0">Kelola kata sandi akun Anda serta hubungkan aplikasi Google Authenticator atau Authy untuk verifikasi dua langkah.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <section class="panel-card" aria-label="Ubah kata sandi akun">
+          <h2 style="margin-top:0">Ubah Kata Sandi</h2>
+          <p class="meta-text">Gunakan minimal 12 karakter yang terdiri dari huruf besar, huruf kecil, angka, dan simbol.</p>
+          <form id="account-password-form" style="margin-top:1rem" novalidate>
+            <div class="field-group">
+              <label for="sec-current-pw">Kata Sandi Saat Ini</label>
+              <input type="password" id="sec-current-pw" autocomplete="current-password" required>
+            </div>
+            <div class="field-group">
+              <label for="sec-new-pw">Kata Sandi Baru</label>
+              <input type="password" id="sec-new-pw" autocomplete="new-password" required>
+            </div>
+            <div class="field-group">
+              <label for="sec-confirm-pw">Ulangi Kata Sandi Baru</label>
+              <input type="password" id="sec-confirm-pw" autocomplete="new-password" required>
+            </div>
+            <button type="submit" id="sec-pw-submit" class="btn btn-primary">
+              ${lucideIcon('lock', 16)} Simpan Kata Sandi Baru
+            </button>
+          </form>
+        </section>
+
+        <section class="panel-card" aria-label="Pengaturan autentikator dua langkah">
+          <h2 style="margin-top:0">Autentikasi Dua Langkah (2FA)</h2>
+          <p class="meta-text">Pindai kode QR di bawah ini menggunakan aplikasi <strong>Google Authenticator</strong>, <strong>Authy</strong>, atau <strong>Microsoft Authenticator</strong>.</p>
+          <div id="sec-2fa-box" class="state-box" style="margin:1rem 0;text-align:center">
+            <p>Memuat kode QR autentikator...</p>
+          </div>
+          <form id="sec-2fa-rotate-form" style="margin-top:1rem" novalidate>
+            <div class="field-group">
+              <label for="sec-rotate-pw">Konfirmasi Kata Sandi untuk Buat Ulang Kunci 2FA</label>
+              <input type="password" id="sec-rotate-pw" placeholder="Masukkan kata sandi saat ini" autocomplete="current-password" required>
+            </div>
+            <button type="submit" id="sec-2fa-rotate-btn" class="btn btn-secondary">
+              ${lucideIcon('rotate-ccw', 16)} Buat Ulang Kunci 2FA Baru
+            </button>
+          </form>
+        </section>
+      </div>
+    `;
+
+    const twoFaBox = document.getElementById('sec-2fa-box');
+    const renderTwoFaPayload = (info) => {
+      if (!twoFaBox) return;
+      twoFaBox.className = '';
+      twoFaBox.style.textAlign = 'center';
+      twoFaBox.innerHTML = `
+        <div style="display:inline-block;padding:12px;background:#ffffff;border-radius:12px;border:1px solid #cbd5e1;margin-bottom:0.75rem">
+          <div style="width:180px;height:180px;margin:0 auto">${info.qrSvg || ''}</div>
+        </div>
+        <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:0.35rem">Kunci Manual (jika tidak memindai QR):</div>
+        <div style="font-family:monospace;font-size:0.95rem;font-weight:700;letter-spacing:0.08em;word-break:break-all;padding:0.5rem 0.75rem;border-radius:8px;background:var(--bg-subtle)">${esc(info.secret || '')}</div>
+      `;
+    };
+
+    try {
+      const info = await api('/api/admin/account/2fa');
+      renderTwoFaPayload(info);
+    } catch (err) {
+      if (twoFaBox) {
+        twoFaBox.innerHTML = `<p class="meta-text">Gagal memuat kode 2FA: ${esc(err.message)}</p>`;
+      }
+    }
+
+    const pwForm = document.getElementById('account-password-form');
+    pwForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = document.getElementById('sec-current-pw')?.value || '';
+      const newPassword = document.getElementById('sec-new-pw')?.value || '';
+      const confirmPassword = document.getElementById('sec-confirm-pw')?.value || '';
+      if (!currentPassword || !newPassword) {
+        showFeedback('Isi kata sandi saat ini dan kata sandi baru.', 'error');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        showFeedback('Konfirmasi kata sandi baru tidak cocok.', 'error');
+        return;
+      }
+      const btn = document.getElementById('sec-pw-submit');
+      if (btn) btn.disabled = true;
+      try {
+        await api('/api/admin/account/change-password', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        pwForm.reset();
+        showFeedback('Kata sandi akun berhasil diperbarui.', 'success');
+      } catch (err) {
+        showFeedback(`Gagal mengubah kata sandi: ${err.message}`, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    });
+
+    const rotateForm = document.getElementById('sec-2fa-rotate-form');
+    rotateForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = document.getElementById('sec-rotate-pw')?.value || '';
+      if (!currentPassword) {
+        showFeedback('Masukkan kata sandi saat ini untuk membuat ulang kunci 2FA.', 'error');
+        return;
+      }
+      const { confirmed } = await confirmAdminAction({
+        title: 'Buat Ulang Kunci 2FA?',
+        message: 'Kunci autentikator lama tidak akan berlaku lagi setelah diganti. Pastikan Anda langsung memindai kode QR yang baru.',
+        confirmLabel: 'Ya, Buat Kunci Baru',
+        variant: 'danger'
+      });
+      if (!confirmed) return;
+
+      const btn = document.getElementById('sec-2fa-rotate-btn');
+      if (btn) btn.disabled = true;
+      try {
+        const rotated = await api('/api/admin/account/2fa/rotate', {
+          method: 'POST',
+          body: JSON.stringify({ currentPassword })
+        });
+        rotateForm.reset();
+        renderTwoFaPayload(rotated);
+        showFeedback('Kunci 2FA baru berhasil dibuat. Segera pindai kode QR di Google Authenticator atau Authy.', 'success');
+      } catch (err) {
+        showFeedback(`Gagal membuat ulang kunci 2FA: ${err.message}`, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     });
   }
