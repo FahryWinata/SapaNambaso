@@ -610,7 +610,13 @@
     try {
       json = text ? JSON.parse(text) : {};
     } catch {
-      json = { error: text || 'Respons server tidak valid' };
+      const looksLikeHtml = /<!doctype|<html/i.test(text);
+      const fallbackError = res.status === 401
+        ? (url.includes('/verify-2fa')
+          ? 'Kode verifikasi dua langkah tidak cocok atau sudah kedaluwarsa.'
+          : 'Email atau kata sandi tidak sesuai.')
+        : `Permintaan gagal (${res.status}).`;
+      json = { error: looksLikeHtml ? fallbackError : (text || 'Respons server tidak valid') };
     }
     if (res.status === 401 && !url.includes('/login') && !url.includes('/verify-2fa')) {
       showLoginView('Sesi Anda berakhir atau belum masuk. Silakan masuk kembali.');
