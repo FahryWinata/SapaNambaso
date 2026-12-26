@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const {
+  DEFAULT_TAX_CHECK,
   createInitialDatabase,
   createDefaultAnnouncements,
   createInitialMedia,
@@ -109,6 +110,14 @@ function normalizeDatabase(db) {
     if (content.seo && content.seo.sectionTitles && !content.seo.sectionTitles.announcements) {
       content.seo.sectionTitles.announcements = 'Berita, Event, dan Pengumuman';
     }
+    content.taxCheck = {
+      ...structuredClone(DEFAULT_TAX_CHECK),
+      ...(content.taxCheck || {}),
+      mode: content.taxCheck?.mode === 'redirect' ? 'redirect' : 'section',
+      guideItems: Array.isArray(content.taxCheck?.guideItems) && content.taxCheck.guideItems.length
+        ? content.taxCheck.guideItems.map((s) => String(s || '').trim()).filter(Boolean)
+        : [...DEFAULT_TAX_CHECK.guideItems]
+    };
   }
   if (Array.isArray(db.media)) {
     const existingIds = new Set(db.media.map((m) => m.id));

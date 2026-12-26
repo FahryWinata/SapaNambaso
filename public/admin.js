@@ -2244,6 +2244,82 @@
       });
     }
 
+    // G3-Day: Heatmap Kunjungan Harian (Hari x Minggu WITA)
+    const g3DayEl = document.getElementById('chart-g3-day');
+    if (g3DayEl && data.g3DayHeatmap && Array.isArray(data.g3DayHeatmap.cells)) {
+      const hm = data.g3DayHeatmap;
+      const subEl = document.getElementById('chart-g3-day-sub');
+      if (subEl) {
+        const peakNote = hm.peakCount > 0 ? ` | Puncak: ${hm.peakLabel} (${hm.peakCount} kunjungan)` : '';
+        subEl.textContent = `Total 12 minggu terakhir: ${hm.totalVisits.toLocaleString('id-ID')} kunjungan${peakNote}.`;
+      }
+      observeAndInitChart(g3DayEl.closest('.chart-card') || g3DayEl, () => {
+        const chart = echarts.init(g3DayEl, null, { renderer: 'canvas' });
+        activeEcharts.push(chart);
+        let maxVal = 1;
+        const points = hm.cells.map((c) => {
+          if (c.visits > maxVal) maxVal = c.visits;
+          return {
+            value: [c.x, c.y, c.visits],
+            dateLabel: c.dateLabel,
+            pageviews: c.pageviews
+          };
+        });
+        chart.setOption({
+          tooltip: {
+            ...commonTooltip,
+            position: 'top',
+            formatter: (p) => {
+              const d = p.data || {};
+              return `${esc(d.dateLabel || '')}<br>Kunjungan: <strong>${p.value[2]}</strong> | Pageviews: <strong>${d.pageviews || 0}</strong>`;
+            }
+          },
+          grid: { top: 15, bottom: 65, left: '6%', right: '4%' },
+          xAxis: {
+            type: 'category',
+            data: hm.weeks,
+            splitArea: { show: true },
+            axisLabel: { color: tc.secondaryText, fontSize: 11 },
+            axisLine: { lineStyle: { color: tc.secondaryText } }
+          },
+          yAxis: {
+            type: 'category',
+            data: hm.days,
+            splitArea: { show: true },
+            axisLabel: { color: tc.secondaryText, fontWeight: 700 },
+            axisLine: { lineStyle: { color: tc.secondaryText } }
+          },
+          visualMap: {
+            min: 0,
+            max: maxVal,
+            calculable: true,
+            orient: 'horizontal',
+            left: 'center',
+            bottom: 8,
+            inRange: {
+              color: tc.isDark ? ['#111E36', '#0284C7', '#38BDF8', '#BAE6FD'] : ['#F0F9FF', '#BAE6FD', '#38BDF8', '#0284C7']
+            },
+            textStyle: { color: tc.secondaryText }
+          },
+          series: [{
+            name: 'Kunjungan Harian',
+            type: 'heatmap',
+            data: points,
+            label: {
+              show: true,
+              color: tc.isDark ? '#F8FAFC' : '#0F172A',
+              fontSize: 10
+            },
+            itemStyle: {
+              borderRadius: 4,
+              borderColor: tc.isDark ? '#091122' : '#FFFFFF',
+              borderWidth: 2
+            }
+          }]
+        });
+      });
+    }
+
     // G4: Sumber Kedatangan
     const g4El = document.getElementById('chart-g4');
     if (g4El && data.g4Sources && data.g4Sources.length) {
@@ -2600,6 +2676,12 @@
             <h2>Waktu Akses Tertinggi (Hari x Jam WITA)</h2>
             <p class="chart-subtitle">Pengelompokan 2 jam dalam Waktu Indonesia Tengah (00 sampai 22 WITA).</p>
             <div id="chart-g3" class="echarts-box-wide"></div>
+          </article>
+
+          <article class="chart-card" style="grid-column:1 / -1">
+            <h2>Heatmap Kunjungan Harian (Hari x Minggu WITA)</h2>
+            <p class="chart-subtitle" id="chart-g3-day-sub">Pola intensitas kunjungan per tanggal dalam 12 minggu terakhir (Waktu Indonesia Tengah).</p>
+            <div id="chart-g3-day" class="echarts-box-wide"></div>
           </article>
 
           <article class="chart-card">
@@ -3211,18 +3293,55 @@
       </form>
 
       <form id="tax-form" class="panel-card">
-        <h2>Pengaturan Tautan Cek Pajak Kendaraan</h2>
-        <div class="field-group">
-          <label for="tax-url">Alamat Tujuan Resmi Cek Pajak</label>
-          <input type="url" id="tax-url" value="${esc(t.targetUrl)}" ${readOnlyAttr} required>
+        <h2>Pengaturan Cek Pajak Kendaraan</h2>
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="tax-mode">Mode Tampilan Cek Pajak</label>
+            <select id="tax-mode" ${readOnlyAttr}>
+              <option value="section" ${(t.mode || 'section') === 'section' ? 'selected' : ''}>Tampilkan Section Cek Pajak Terintegrasi di Halaman Publik (Siap API)</option>
+              <option value="redirect" ${t.mode === 'redirect' ? 'selected' : ''}>Arahkan ke Tautan Portal Bapenda di Tab Baru</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label for="tax-label">Teks Tombol Cek Pajak</label>
+            <input type="text" id="tax-label" value="${esc(t.buttonLabel)}" ${readOnlyAttr} required>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="tax-sec-title">Judul Section Cek Pajak</label>
+            <input type="text" id="tax-sec-title" value="${esc(t.sectionTitle || 'Cek Pajak Kendaraan Bermotor')}" ${readOnlyAttr} required>
+          </div>
+          <div class="field-group">
+            <label for="tax-form-title">Judul Kartu Pencarian</label>
+            <input type="text" id="tax-form-title" value="${esc(t.formTitle || 'Cari Informasi Pajak')}" ${readOnlyAttr} required>
+          </div>
         </div>
         <div class="field-group">
-          <label for="tax-label">Teks Tombol Cek Pajak</label>
-          <input type="text" id="tax-label" value="${esc(t.buttonLabel)}" ${readOnlyAttr} required>
+          <label for="tax-sec-subtitle">Subjudul Section Cek Pajak</label>
+          <textarea id="tax-sec-subtitle" ${readOnlyAttr}>${esc(t.sectionSubtitle || '')}</textarea>
+        </div>
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="tax-submit-label">Teks Tombol Periksa Tagihan</label>
+            <input type="text" id="tax-submit-label" value="${esc(t.submitLabel || 'PERIKSA TAGIHAN')}" ${readOnlyAttr} required>
+          </div>
+          <div class="field-group">
+            <label for="tax-url">Alamat Tujuan Portal Bapenda (Cadangan Redirect)</label>
+            <input type="url" id="tax-url" value="${esc(t.targetUrl)}" ${readOnlyAttr} required>
+          </div>
         </div>
         <div class="field-group">
-          <label for="tax-notice">Keterangan Pengalihan ke Bapenda Sulteng</label>
-          <textarea id="tax-notice" ${readOnlyAttr} required>${esc(t.redirectNotice)}</textarea>
+          <label for="tax-guide-items">Petunjuk Penggunaan (1 poin per baris)</label>
+          <textarea id="tax-guide-items" rows="3" ${readOnlyAttr}>${esc((Array.isArray(t.guideItems) ? t.guideItems : []).join('\n'))}</textarea>
+        </div>
+        <div class="field-group">
+          <label for="tax-sim-notice">Pesan Mode Pratinjau / Simulasi API</label>
+          <textarea id="tax-sim-notice" rows="2" ${readOnlyAttr}>${esc(t.simulationNotice || '')}</textarea>
+        </div>
+        <div class="field-group">
+          <label for="tax-notice">Keterangan Pengalihan ke Bapenda Sulteng (Saat Mode Redirect)</label>
+          <textarea id="tax-notice" rows="2" ${readOnlyAttr} required>${esc(t.redirectNotice)}</textarea>
         </div>
         <p class="meta-text" id="link-health-text">Status pemantauan tautan terakhir: ${esc(t.lastCheckStatus || 'Belum diperiksa')}</p>
         <div class="form-actions">
@@ -3248,8 +3367,19 @@
 
     document.getElementById('tax-form').addEventListener('submit', async (e) => {
       e.preventDefault();
+      const guideItems = document.getElementById('tax-guide-items').value
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean);
       await saveDraftSection('taxCheck', {
         ...t,
+        mode: document.getElementById('tax-mode').value === 'redirect' ? 'redirect' : 'section',
+        sectionTitle: document.getElementById('tax-sec-title').value.trim(),
+        sectionSubtitle: document.getElementById('tax-sec-subtitle').value.trim(),
+        formTitle: document.getElementById('tax-form-title').value.trim(),
+        submitLabel: document.getElementById('tax-submit-label').value.trim(),
+        guideItems,
+        simulationNotice: document.getElementById('tax-sim-notice').value.trim(),
         targetUrl: document.getElementById('tax-url').value.trim(),
         buttonLabel: document.getElementById('tax-label').value.trim(),
         redirectNotice: document.getElementById('tax-notice').value.trim()

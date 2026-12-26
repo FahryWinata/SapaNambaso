@@ -23,6 +23,49 @@ function buildGoogleMapsDirectionsUrl(name, address) {
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
 }
 
+const DEFAULT_TAX_CHECK = {
+  mode: 'section',
+  targetUrl: 'https://bapenda.sultengprov.go.id/pkbv2',
+  buttonLabel: 'Cek Pajak Kendaraan',
+  navLabel: 'Cek Pajak',
+  sectionTitle: 'Cek Pajak Kendaraan Bermotor',
+  sectionSubtitle: 'Masukkan Nomor Polisi wilayah Sulawesi Tengah (DN) untuk memeriksa nama pemilik dan estimasi tagihan pajak kendaraan Anda.',
+  formTitle: 'Cari Informasi Pajak',
+  plateLabel: 'NOMOR POLISI (PLAT NOMOR)',
+  platePrefixDefault: 'DN',
+  plateNumberPlaceholder: '1234',
+  plateSuffixPlaceholder: 'XX',
+  captchaLabel: 'VERIFIKASI KEAMANAN (CAPTCHA)',
+  captchaPlaceholder: 'Ketik 5 karakter kode',
+  captchaRefreshLabel: 'Ganti kode keamanan',
+  submitLabel: 'PERIKSA TAGIHAN',
+  guideTitle: 'Petunjuk Penggunaan',
+  guideItems: [
+    'Input nomor polisi tanpa tanda baca atau spasi.',
+    'Ketik kode keamanan CAPTCHA sesuai karakter pada gambar.',
+    'Data yang tampil mengacu pada basis data resmi SAMSAT Sulawesi Tengah.'
+  ],
+  emptyTitle: 'Pencarian Pajak',
+  emptyDescription: 'Silakan masukkan Nomor Polisi dan verifikasi CAPTCHA untuk melihat nama pemilik serta rincian tagihan pajak kendaraan.',
+  ownerLabel: 'Nama Pemilik',
+  dueDateLabel: 'Masa Berlaku Pajak',
+  stnkDueDateLabel: 'Masa Berlaku STNK',
+  breakdownTitle: 'Rincian Tagihan Pajak',
+  totalLabel: 'Total Estimasi Tagihan',
+  notFoundTitle: 'Data Kendaraan Tidak Ditemukan',
+  notFoundDescription: 'Nomor polisi yang Anda masukkan belum ditemukan. Pastikan kombinasi huruf seri dan angka plat nomor sudah benar.',
+  simulationNotice: 'Mode pratinjau integrasi: menampilkan simulasi struktur tagihan sembari menunggu aktivasi API Key resmi Bapenda Sulawesi Tengah.',
+  redirectNotice: 'Anda akan diarahkan ke laman resmi Badan Pendapatan Daerah Provinsi Sulawesi Tengah (bapenda.sultengprov.go.id/pkbv2) di tab baru.',
+  appName: 'Cek Pajak Kendaraan SAPA NAMBASO',
+  appShortName: 'Cek Pajak',
+  installAppLabel: 'Pasang Aplikasi Cek Pajak',
+  installDialogTitle: 'Pasang Aplikasi Cek Pajak',
+  installDialogBody: 'Pasang panel Cek Pajak sebagai aplikasi mandiri di perangkat Anda agar dapat dibuka kapan saja langsung ke layar pencarian pajak tanpa menu lainnya. Pada Chrome atau Edge, klik ikon pasang aplikasi di bilah alamat browser. Pada Safari (iPhone/iPad) atau browser ponsel, buka menu Bagikan lalu pilih Tambahkan ke Layar Utama.',
+  standaloneOpenAppLabel: 'Buka Tampilan Aplikasi Cek Pajak',
+  lastCheckedAt: null,
+  lastCheckStatus: 'Belum diperiksa'
+};
+
 function createInitialMedia() {
   const now = new Date().toISOString();
   return [
@@ -211,13 +254,7 @@ function createInitialContent() {
       heroImageId: 'media-hero-kantor',
       heroCaption: 'Kantor Induk Samsat Palu, Jl. Kartini, Lolu Utara, Kota Palu.'
     },
-    taxCheck: {
-      targetUrl: 'https://bapenda.sultengprov.go.id/pkbv2',
-      buttonLabel: 'Cek Pajak Kendaraan',
-      redirectNotice: 'Anda akan diarahkan ke laman resmi Badan Pendapatan Daerah Provinsi Sulawesi Tengah (bapenda.sultengprov.go.id/pkbv2) di tab baru. Situs SAPA NAMBASO tidak meminta atau menyimpan nomor polisi maupun NIK Anda.',
-      lastCheckedAt: null,
-      lastCheckStatus: 'Belum diperiksa'
-    },
+    taxCheck: structuredClone(DEFAULT_TAX_CHECK),
     profile: {
       sectionTitle: 'Profil Instansi',
       aboutTitle: 'UPTB Pendapatan Daerah Wilayah I Palu',
@@ -592,6 +629,7 @@ function createInitialDatabase() {
 }
 
 module.exports = {
+  DEFAULT_TAX_CHECK,
   hashPassword,
   verifyPassword,
   buildGoogleMapsDirectionsUrl,

@@ -24,6 +24,12 @@ const { hashPassword, verifyPassword } = require('./src/seed');
 const { renderPublicPage, getWitaStatus } = require('./src/render-public');
 const { generateQrSvg } = require('./src/qr-svg');
 const { buildAnalyticsReport, filterEvents, resolveDateRange } = require('./src/analytics');
+const {
+  createTaxCaptcha,
+  verifyAndConsumeTaxCaptcha,
+  parsePlateInput,
+  lookupVehicleTax
+} = require('./src/tax-service');
 
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -42,6 +48,8 @@ const loginAttempts = new Map();
 const resetTokens = new Map();
 const resetAttempts = new Map();
 const feedbackAttempts = new Map();
+const taxCaptchaAttempts = new Map();
+const taxLookupAttempts = new Map();
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -53,6 +61,7 @@ const MIME_TYPES = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8'
 };
@@ -63,7 +72,7 @@ function sendSecurityHeaders(res) {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'self'"
+    "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'self'"
   );
 }
 
@@ -228,7 +237,7 @@ function serveStaticFile(res, filePath) {
   sendSecurityHeaders(res);
   res.writeHead(200, {
     'Content-Type': mime,
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+    'Cache-Control': (ext === '.html' || path.basename(resolved) === 'sw.js') ? 'no-cache' : 'public, max-age=3600'
   });
   fs.createReadStream(resolved).pipe(res);
   return true;
@@ -277,6 +286,48 @@ async function handleRequest(req, res) {
     return;
   }
 
+  if (req.method === 'GET' && (pathname === '/cek-pajak' || pathname === '/cek-pajak/')) {
+    const db = loadDatabase();
+    const wantsPreview = parsedUrl.searchParams.get('preview') === '1';
+    const session = getActiveSession(req);
+    const previewAllowed = wantsPreview && Boolean(session);
+    const html = renderPublicPage(db, { preview: previewAllowed, taxOnly: true });
+    sendText(res, 200, 'text/html; charset=utf-8', html);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/manifest-cek-pajak.webmanifest') {
+    const db = loadDatabase();
+    const c = db.publishedContent || {};
+    const t = c.taxCheck || {};
+    const manifest = {
+      id: '/cek-pajak',
+      name: t.appName || 'Cek Pajak Kendaraan SAPA NAMBASO',
+      short_name: t.appShortName || 'Cek Pajak',
+      description: t.sectionSubtitle || 'Cek tagihan pajak kendaraan bermotor wilayah Sulawesi Tengah.',
+      lang: 'id',
+      dir: 'ltr',
+      start_url: '/cek-pajak',
+      scope: '/',
+      display: 'standalone',
+      orientation: 'portrait-primary',
+      background_color: '#F0F9FF',
+      theme_color: c.identity?.themeColor || '#0C3D7D',
+      icons: [
+        { src: '/assets/pwa/cek-pajak-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: '/assets/pwa/cek-pajak-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: '/assets/pwa/cek-pajak-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+      ]
+    };
+    sendSecurityHeaders(res);
+    res.writeHead(200, {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(JSON.stringify(manifest, null, 2));
+    return;
+  }
+
   if (req.method === 'GET' && (pathname === '/admin' || pathname === '/admin/')) {
     serveStaticFile(res, path.join(PUBLIC_DIR, 'admin.html'));
     return;
@@ -313,6 +364,72 @@ async function handleRequest(req, res) {
     const target = parsedUrl.searchParams.get('url') || '/';
     const svg = generateQrSvg(target);
     sendText(res, 200, 'image/svg+xml', svg);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === '/api/public/tax-captcha') {
+    const nowMs = Date.now();
+    const rec = taxCaptchaAttempts.get(rawIp);
+    if (rec && nowMs - rec.windowStart < 5 * 60 * 1000 && rec.count >= 30) {
+      sendJson(res, 429, { error: 'Terlalu banyak permintaan kode keamanan. Mohon tunggu beberapa menit.' });
+      return;
+    }
+    if (!rec || nowMs - rec.windowStart >= 5 * 60 * 1000) {
+      taxCaptchaAttempts.set(rawIp, { count: 1, windowStart: nowMs });
+    } else {
+      rec.count += 1;
+    }
+    const cap = createTaxCaptcha();
+    sendSecurityHeaders(res);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store'
+    });
+    res.end(JSON.stringify(cap));
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/public/tax-check') {
+    const nowMs = Date.now();
+    const rec = taxLookupAttempts.get(rawIp);
+    if (rec && nowMs - rec.windowStart < 5 * 60 * 1000 && rec.count >= 15) {
+      sendJson(res, 429, { error: 'Terlalu banyak permintaan cek pajak. Mohon tunggu beberapa menit.' });
+      return;
+    }
+    if (!rec || nowMs - rec.windowStart >= 5 * 60 * 1000) {
+      taxLookupAttempts.set(rawIp, { count: 1, windowStart: nowMs });
+    } else {
+      rec.count += 1;
+    }
+
+    const body = parseJsonBody(await readBody(req));
+    const parsedPlate = parsePlateInput(body);
+    if (!parsedPlate.ok) {
+      sendJson(res, 400, { error: parsedPlate.error });
+      return;
+    }
+
+    if (!verifyAndConsumeTaxCaptcha(body.captchaId, body.captchaCode)) {
+      sendJson(res, 400, {
+        error: 'Kode CAPTCHA tidak sesuai atau sudah kedaluwarsa. Silakan masukkan kode baru.',
+        refreshCaptcha: true
+      });
+      return;
+    }
+
+    try {
+      const result = await lookupVehicleTax(parsedPlate);
+      recordAnalyticsEvent(
+        { type: 'action_click', actionName: 'cek_pajak', sessionId: body.sessionId || '' },
+        rawIp,
+        req.headers['user-agent']
+      );
+      sendJson(res, 200, { ok: true, result });
+    } catch (err) {
+      sendJson(res, 502, {
+        error: err?.message || 'Layanan cek pajak sedang mengalami gangguan. Silakan coba lagi.'
+      });
+    }
     return;
   }
 

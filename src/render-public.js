@@ -205,6 +205,7 @@ function renderAnnouncementsCarouselSection(announcements, mediaList, todayIso, 
 
 function renderPublicPage(db, options = {}) {
   const isPreview = Boolean(options.preview);
+  const isTaxOnly = Boolean(options.taxOnly);
   const content = isPreview ? db.draftContent : db.publishedContent;
   const mediaList = db.media || [];
   const wita = getWitaStatus(content.hours || {});
@@ -250,8 +251,118 @@ function renderPublicPage(db, options = {}) {
     } : undefined
   };
 
-  const taxUrl = safeUrl(content.taxCheck?.targetUrl, 'https://bapenda.sultengprov.go.id/pkbv2');
-  const taxLabel = escapeHtml(content.taxCheck?.buttonLabel || 'Cek Pajak Kendaraan');
+  const taxCheck = content.taxCheck || {};
+  const isIntegratedTax = (taxCheck.mode || 'section') !== 'redirect';
+  const taxUrl = safeUrl(taxCheck.targetUrl, 'https://bapenda.sultengprov.go.id/pkbv2');
+  const taxLabel = escapeHtml(taxCheck.buttonLabel || 'Cek Pajak Kendaraan');
+  const taxNavLabel = escapeHtml(taxCheck.navLabel || 'Cek Pajak');
+  const taxGuideItems = (Array.isArray(taxCheck.guideItems) && taxCheck.guideItems.length
+    ? taxCheck.guideItems
+    : [
+        'Input nomor polisi tanpa tanda baca atau spasi.',
+        'Ketik kode keamanan CAPTCHA sesuai karakter pada gambar.',
+        'Data yang tampil mengacu pada basis data resmi SAMSAT Sulawesi Tengah.'
+      ]).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+
+  const headerTaxCtaHtml = isIntegratedTax
+    ? `<a href="#cek-pajak" class="btn btn-accent nav-tax-cta" data-focus-tax="1">${taxLabel}</a>`
+    : `<a href="${escapeHtml(taxUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-accent nav-tax-cta" data-track-action="cek_pajak">${taxLabel}</a>`;
+
+  const heroTaxCtaHtml = isIntegratedTax
+    ? `<a href="#cek-pajak" class="btn btn-hero-primary btn-lg" data-focus-tax="1">${escapeHtml(content.hero?.primaryCtaLabel || taxLabel)}</a>`
+    : `<a href="${escapeHtml(taxUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-hero-primary btn-lg" data-track-action="cek_pajak">${escapeHtml(content.hero?.primaryCtaLabel || taxLabel)}</a>`;
+
+  const taxCheckSectionHtml = (isIntegratedTax || isTaxOnly) ? `
+    <section id="cek-pajak" class="tax-check-section animate-ui-reveal" aria-labelledby="heading-cek-pajak">
+      <div class="container">
+        <div class="ledger-header">
+          <div class="ledger-title-group">
+            <h2 id="heading-cek-pajak">${escapeHtml(taxCheck.sectionTitle || 'Cek Pajak Kendaraan Bermotor')}</h2>
+            <p class="ledger-subtitle">${escapeHtml(taxCheck.sectionSubtitle || '')}</p>
+          </div>
+          <div class="tax-header-actions">
+            <button type="button" id="install-tax-app-btn" class="btn btn-secondary tax-install-btn">
+              <svg class="aui-lucide-icon" data-aui-icon="download" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span>${escapeHtml(taxCheck.installAppLabel || 'Pasang Aplikasi Cek Pajak')}</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="tax-check-grid">
+          <div class="tax-left-stack">
+            <article class="tax-form-card">
+              <div class="tax-card-head">
+                <span class="tax-head-icon" aria-hidden="true">
+                  <svg class="aui-lucide-icon" data-aui-icon="search" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                </span>
+                <h3>${escapeHtml(taxCheck.formTitle || 'Cari Informasi Pajak')}</h3>
+              </div>
+
+              <form id="tax-check-form" novalidate>
+                <div class="form-group">
+                  <label for="tax-plate-number" class="tax-field-label">${escapeHtml(taxCheck.plateLabel || 'NOMOR POLISI (PLAT NOMOR)')} <span class="required-star">*</span></label>
+                  <div class="tax-plate-inputs">
+                    <input type="text" id="tax-plate-prefix" name="prefix" class="tax-plate-box tax-plate-prefix" value="${escapeHtml(taxCheck.platePrefixDefault || 'DN')}" maxlength="2" autocomplete="off" spellcheck="false" aria-label="Kode wilayah plat nomor" required>
+                    <input type="text" id="tax-plate-number" name="number" class="tax-plate-box tax-plate-number num-tabular" inputmode="numeric" maxlength="4" placeholder="${escapeHtml(taxCheck.plateNumberPlaceholder || '1234')}" autocomplete="off" aria-label="Angka nomor polisi" required>
+                    <input type="text" id="tax-plate-suffix" name="suffix" class="tax-plate-box tax-plate-suffix" maxlength="3" placeholder="${escapeHtml(taxCheck.plateSuffixPlaceholder || 'XX')}" autocomplete="off" spellcheck="false" aria-label="Huruf seri belakang plat nomor">
+                  </div>
+                </div>
+
+                <div class="tax-captcha-card">
+                  <label for="tax-captcha-input" class="tax-field-label">${escapeHtml(taxCheck.captchaLabel || 'VERIFIKASI KEAMANAN (CAPTCHA)')} <span class="required-star">*</span></label>
+                  <div class="tax-captcha-visual-row">
+                    <div class="tax-captcha-img-wrap">
+                      <img id="tax-captcha-img" alt="Gambar kode keamanan CAPTCHA" width="200" height="56">
+                    </div>
+                    <button type="button" id="tax-captcha-refresh" class="btn btn-secondary tax-captcha-refresh-btn" aria-label="${escapeHtml(taxCheck.captchaRefreshLabel || 'Ganti kode keamanan')}" title="${escapeHtml(taxCheck.captchaRefreshLabel || 'Ganti kode keamanan')}">
+                      <svg class="aui-lucide-icon" data-aui-icon="rotate-cw" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+                    </button>
+                  </div>
+                  <input type="text" id="tax-captcha-input" name="captchaCode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="${escapeHtml(taxCheck.captchaPlaceholder || 'Ketik 5 karakter kode')}" required>
+                </div>
+
+                <div id="tax-form-error" class="tax-form-error" role="alert" hidden></div>
+
+                <button type="submit" id="tax-submit-btn" class="btn tax-submit-btn">
+                  <svg class="aui-lucide-icon" data-aui-icon="chevron-right" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                  <span>${escapeHtml(taxCheck.submitLabel || 'PERIKSA TAGIHAN')}</span>
+                </button>
+              </form>
+            </article>
+
+            <aside class="tax-guide-card" aria-label="${escapeHtml(taxCheck.guideTitle || 'Petunjuk Penggunaan')}">
+              <h3>${escapeHtml(taxCheck.guideTitle || 'Petunjuk Penggunaan')}</h3>
+              <ul class="tax-guide-list">
+                ${taxGuideItems}
+              </ul>
+            </aside>
+          </div>
+
+          <article id="tax-result-card" class="tax-result-card" aria-live="polite"
+            data-owner-label="${escapeHtml(taxCheck.ownerLabel || 'Nama Pemilik')}"
+            data-due-label="${escapeHtml(taxCheck.dueDateLabel || 'Masa Berlaku Pajak')}"
+            data-stnk-due-label="${escapeHtml(taxCheck.stnkDueDateLabel || 'Masa Berlaku STNK')}"
+            data-breakdown-title="${escapeHtml(taxCheck.breakdownTitle || 'Rincian Tagihan Pajak')}"
+            data-total-label="${escapeHtml(taxCheck.totalLabel || 'Total Estimasi Tagihan')}"
+            data-notfound-title="${escapeHtml(taxCheck.notFoundTitle || 'Data Kendaraan Tidak Ditemukan')}"
+            data-notfound-desc="${escapeHtml(taxCheck.notFoundDescription || '')}"
+            data-sim-notice="${escapeHtml(taxCheck.simulationNotice || '')}"
+            data-empty-title="${escapeHtml(taxCheck.emptyTitle || 'Pencarian Pajak')}"
+            data-empty-desc="${escapeHtml(taxCheck.emptyDescription || '')}">
+            <div id="tax-result-body" class="tax-result-body">
+              <div class="tax-empty-state">
+                <div class="tax-empty-icon" aria-hidden="true">
+                  <svg class="aui-lucide-icon" data-aui-icon="file-text" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                </div>
+                <h3>${escapeHtml(taxCheck.emptyTitle || 'Pencarian Pajak')}</h3>
+                <p>${escapeHtml(taxCheck.emptyDescription || '')}</p>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  ` : '';
 
   const previewBanner = isPreview ? `
     <div class="preview-banner" role="region" aria-label="Mode pratinjau draf">
@@ -500,6 +611,77 @@ function renderPublicPage(db, options = {}) {
     </div>
   </div>` : '';
 
+  const pwaHeadMetaHtml = `
+  <link rel="manifest" href="/manifest-cek-pajak.webmanifest">
+  <meta name="theme-color" content="${escapeHtml(content.identity?.themeColor || '#0C3D7D')}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="${escapeHtml(taxCheck.appShortName || 'Cek Pajak')}">
+  <link rel="apple-touch-icon" href="/assets/pwa/cek-pajak-192.png">`;
+
+  const taxInstallDialogHtml = `
+  <dialog id="tax-install-dialog" class="civic-dialog glass-dialog" aria-labelledby="tax-install-dialog-title">
+    <button type="button" class="glass-close-btn" data-close-dialog="tax-install-dialog" aria-label="Tutup panduan pasang aplikasi">
+      <svg class="aui-lucide-icon" data-aui-icon="x" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="dialog-header glass-dialog-header">
+      <h2 id="tax-install-dialog-title">${escapeHtml(taxCheck.installDialogTitle || 'Pasang Aplikasi Cek Pajak')}</h2>
+    </div>
+    <div class="dialog-body glass-dialog-body">
+      <p>${escapeHtml(taxCheck.installDialogBody || '')}</p>
+      ${!isTaxOnly ? `<div style="margin-top:1rem"><a href="/cek-pajak" class="btn btn-accent">${escapeHtml(taxCheck.standaloneOpenAppLabel || 'Buka Tampilan Aplikasi Cek Pajak')}</a></div>` : ''}
+    </div>
+  </dialog>`;
+
+  const customThemeStyleHtml = (() => {
+    const customCss = buildThemeCss(content.identity?.themeColor, content.identity?.themeStyle, content.identity?.themeSecondaryColor);
+    return customCss ? `\n  <style id="sapa-custom-theme">\n${customCss}\n  </style>` : '';
+  })();
+
+  if (isTaxOnly) {
+    return `<!doctype html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${escapeHtml(taxCheck.appName || 'Cek Pajak Kendaraan SAPA NAMBASO')}</title>
+  <meta name="description" content="${escapeHtml(taxCheck.sectionSubtitle || content.seo?.metaDescription || '')}">
+  <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
+  <link rel="stylesheet" href="/styles.css?v=20261227e">${customThemeStyleHtml}
+</head>
+<body class="tax-standalone-body" data-tax-standalone="1">
+  <a href="#konten-utama" class="skip-link">Langsung ke pencarian pajak</a>
+  ${previewBanner}
+
+  <header class="site-header tax-standalone-header">
+    <div class="container header-inner">
+      <div class="brand-lockup">
+        <a href="/cek-pajak" class="brand-link" aria-label="${escapeHtml(taxCheck.appName || 'Cek Pajak Kendaraan SAPA NAMBASO')}">
+          <img src="${escapeHtml(siteLogo.url)}" alt="${escapeHtml(siteLogo.alt)}" width="${Number(siteLogo.width) || 180}" height="${Number(siteLogo.height) || 48}" class="brand-logo">
+          <span class="brand-site-name">${escapeHtml(content.identity?.siteName || 'SAPA NAMBASO')}</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="konten-utama" tabindex="-1" class="tax-standalone-main">
+    ${taxCheckSectionHtml}
+  </main>
+
+  <footer class="tax-standalone-footer">
+    <div class="container">
+      <p>${escapeHtml(content.identity?.agencyName || 'UPTB Pendapatan Daerah Wilayah I Palu')}</p>
+    </div>
+  </footer>
+
+  ${taxInstallDialogHtml}
+  <ol id="public-toast-stack" class="public-toast-stack" aria-live="polite" aria-label="Notifikasi status pengiriman"></ol>
+  <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <script src="/app.js?v=20261227e" defer></script>
+</body>
+</html>`;
+  }
+
   return `<!doctype html>
 <html lang="id" data-theme="light">
 <head>
@@ -513,11 +695,8 @@ function renderPublicPage(db, options = {}) {
   <meta property="og:image" content="${escapeHtml(safeUrl(sharePreviewMedia.url))}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(safeUrl(sharePreviewMedia.url))}">
-  <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">
-  <link rel="stylesheet" href="/styles.css">${(() => {
-    const customCss = buildThemeCss(content.identity?.themeColor, content.identity?.themeStyle, content.identity?.themeSecondaryColor);
-    return customCss ? `\n  <style id="sapa-custom-theme">\n${customCss}\n  </style>` : '';
-  })()}
+  <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
+  <link rel="stylesheet" href="/styles.css?v=20261227e">${customThemeStyleHtml}
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
 <body>
@@ -530,54 +709,33 @@ function renderPublicPage(db, options = {}) {
       <div class="brand-lockup">
         <a href="#beranda" class="brand-link" aria-label="Beranda ${escapeHtml(content.identity?.siteName || 'SAPA NAMBASO')}">
           <img src="${escapeHtml(siteLogo.url)}" alt="${escapeHtml(siteLogo.alt)}" width="${Number(siteLogo.width) || 180}" height="${Number(siteLogo.height) || 48}" class="brand-logo">
-          <img src="${escapeHtml(agencyLogo.url)}" alt="${escapeHtml(agencyLogo.alt)}" width="${Number(agencyLogo.width) || 180}" height="${Number(agencyLogo.height) || 48}" class="brand-logo brand-logo-agency">
+          <span class="brand-site-name">${escapeHtml(content.identity?.siteName || 'SAPA NAMBASO')}</span>
         </a>
       </div>
 
       <nav class="desktop-nav" aria-label="Navigasi utama">
-        <a href="#beranda">Beranda</a>
+        ${isIntegratedTax ? `<a href="#cek-pajak">${taxNavLabel}</a>` : ''}
         ${announcementsSectionHtml ? '<a href="#pengumuman">Pengumuman</a>' : ''}
         <a href="#profil">Profil</a>
         <a href="#layanan">Layanan</a>
         <a href="#jam-layanan">Jam Layanan</a>
         <a href="#lokasi">Lokasi</a>
-        <a href="#kontak">Kontak</a>
       </nav>
 
       <div class="header-actions">
-        <button type="button" id="theme-toggle" class="theme-toggler-btn" aria-pressed="false" aria-label="Ganti ke mode gelap" title="Ganti Mode Terang / Gelap" data-slot="theme-toggler-button">
-          <span class="theme-icon-swap" aria-hidden="true">
-            <svg class="theme-icon theme-icon-sun aui-lucide-icon" data-aui-icon="sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4"></circle>
-              <path d="M12 2v2"></path>
-              <path d="M12 20v2"></path>
-              <path d="m4.93 4.93 1.41 1.41"></path>
-              <path d="m17.66 17.66 1.41 1.41"></path>
-              <path d="M2 12h2"></path>
-              <path d="M20 12h2"></path>
-              <path d="m6.34 17.66-1.41 1.41"></path>
-              <path d="m19.07 4.93-1.41 1.41"></path>
-            </svg>
-            <svg class="theme-icon theme-icon-moon aui-lucide-icon" data-aui-icon="moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
-            </svg>
-          </span>
-          <span class="sr-only">Ganti Mode Terang / Gelap</span>
-        </button>
-        <a href="${escapeHtml(taxUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-accent nav-tax-cta" data-track-action="cek_pajak">${taxLabel}</a>
+        ${headerTaxCtaHtml}
         <button type="button" id="mobile-menu-btn" class="btn btn-secondary mobile-menu-toggle" aria-expanded="false" aria-controls="mobile-nav-drawer">Menu</button>
       </div>
     </div>
 
     <div id="mobile-nav-drawer" class="mobile-nav-drawer" hidden>
       <nav aria-label="Navigasi ponsel">
-        <a href="#beranda">Beranda</a>
+        ${isIntegratedTax ? `<a href="#cek-pajak">${taxNavLabel}</a>` : ''}
         ${announcementsSectionHtml ? '<a href="#pengumuman">Berita &amp; Pengumuman</a>' : ''}
         <a href="#profil">Profil Instansi</a>
         <a href="#layanan">Jenis Layanan</a>
         <a href="#jam-layanan">Jam Layanan</a>
         <a href="#lokasi">Lokasi Kantor</a>
-        <a href="#kontak">Kontak dan Pengaduan</a>
         <a href="#faq">Pertanyaan Umum</a>
       </nav>
     </div>
@@ -593,7 +751,7 @@ function renderPublicPage(db, options = {}) {
               <p class="hero-full-name">${escapeHtml(content.identity?.siteFullName || '')}</p>
               <p class="hero-subtitle">${escapeHtml(content.hero?.subtitle || '')}</p>
               <div class="hero-cta-group">
-                <a href="${escapeHtml(taxUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-hero-primary btn-lg" data-track-action="cek_pajak">${escapeHtml(content.hero?.primaryCtaLabel || taxLabel)}</a>
+                ${heroTaxCtaHtml}
                 <a href="#lokasi" class="btn btn-hero-secondary btn-lg">${escapeHtml(content.hero?.secondaryLocationLabel || 'Lokasi Kantor')}</a>
                 <a href="#kontak" class="btn btn-hero-secondary btn-lg">${escapeHtml(content.hero?.secondaryContactLabel || 'Hubungi Kami')}</a>
                 <a href="#pengaduan" class="btn btn-hero-secondary btn-lg">Pengaduan &amp; Saran</a>
@@ -622,6 +780,8 @@ function renderPublicPage(db, options = {}) {
         </div>
       </div>
     </section>
+
+    ${taxCheckSectionHtml}
 
     ${announcementsSectionHtml}
 
@@ -1178,15 +1338,17 @@ function renderPublicPage(db, options = {}) {
         <li>Situs ini tidak menggunakan cookie pelacak lintas situs.</li>
         <li>Situs ini tidak menyimpan alamat IP utuh pengunjung di basis data.</li>
         <li>Kunjungan dihitung memakai pengenal acak harian yang tidak dapat ditelusuri kembali ke individu.</li>
-        <li>Situs ini tidak menyediakan formulir yang meminta nomor polisi, NIK, atau data pribadi warga.</li>
+        <li>Pencarian pajak kendaraan hanya meneruskan nomor polisi untuk pengecekan tagihan sesaat dan tidak menyimpan nomor polisi, NIK, maupun data pribadi warga di basis data situs ini.</li>
       </ul>
     </div>
   </dialog>
 
+  ${taxInstallDialogHtml}
+
   <ol id="public-toast-stack" class="public-toast-stack" aria-live="polite" aria-label="Notifikasi status pengiriman"></ol>
 
   <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=20261227e" defer></script>
 </body>
 </html>`;
 }

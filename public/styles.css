@@ -330,8 +330,13 @@ img {
   object-fit: contain;
 }
 
-.brand-logo-agency {
-  display: none;
+.brand-site-name {
+  font-size: clamp(0.98rem, 1.35vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--brand-primary);
+  white-space: nowrap;
+  line-height: 1.2;
 }
 
 .desktop-nav {
@@ -345,11 +350,12 @@ img {
   text-decoration: none;
   font-weight: 600;
   font-size: 0.925rem;
-  padding: 0.5rem 0.875rem;
+  padding: 0.5rem 0.7rem;
   border-radius: var(--radius-md);
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  white-space: nowrap;
   transition: background-color 150ms ease, color 150ms ease;
 }
 
@@ -366,6 +372,7 @@ img {
 
 .nav-tax-cta {
   display: none;
+  white-space: nowrap;
 }
 
 .mobile-nav-drawer {
@@ -3089,10 +3096,6 @@ dialog.glass-dialog.closing::backdrop {
 
 /* Intermediate Tablet & Small Laptop State (640px to 1023px) */
 @media (min-width: 640px) {
-  .brand-logo-agency {
-    display: block;
-  }
-
   .hours-grid {
     grid-template-columns: 1.35fr 1fr;
     align-items: start;
@@ -3665,6 +3668,475 @@ html[data-theme="dark"] .theme-icon-moon {
   font-size: 0.95rem;
   color: var(--text-secondary);
   line-height: 1.45;
+}
+
+/* Integrated Vehicle Tax Check Section (#cek-pajak) */
+.tax-check-section {
+  padding: clamp(2rem, 4.5vw, 3.5rem) 0;
+}
+
+.tax-check-section .ledger-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tax-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.tax-install-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 42px;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tax-standalone-body {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.tax-standalone-main {
+  flex: 1;
+}
+
+.tax-standalone-main .tax-check-section {
+  padding-top: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+.tax-standalone-footer {
+  padding: 1rem 0 1.5rem;
+  border-top: 1px solid var(--border-soft);
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.tax-standalone-footer p {
+  margin: 0;
+}
+
+.tax-check-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 410px) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: stretch;
+}
+
+.tax-left-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.tax-form-card,
+.tax-result-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg, 18px);
+  box-shadow: var(--shadow-premium);
+  padding: clamp(1.25rem, 2.5vw, 1.75rem);
+}
+
+.tax-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin-bottom: 1.15rem;
+}
+
+.tax-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: var(--brand-primary);
+}
+
+.tax-card-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.tax-field-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.tax-plate-inputs {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) 86px;
+  gap: 0.55rem;
+}
+
+.tax-plate-box {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.tax-plate-prefix {
+  background: var(--bg-subtle);
+  color: var(--brand-primary);
+}
+
+.tax-plate-box:focus,
+#tax-captcha-input:focus {
+  outline: none;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.18);
+}
+
+.tax-captcha-card {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid var(--border-soft);
+  background: var(--bg-page);
+}
+
+.tax-captcha-visual-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.65rem;
+}
+
+.tax-captcha-img-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #F0F9FF;
+  border: 1px solid #BAE6FD;
+  border-radius: 10px;
+  padding: 0.25rem;
+  min-height: 58px;
+}
+
+.tax-captcha-img-wrap img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.tax-captcha-refresh-btn {
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+}
+
+#tax-captcha-input {
+  width: 100%;
+  min-height: 46px;
+  padding: 0.6rem 0.85rem;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.tax-form-error {
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background: var(--status-closed-bg);
+  color: var(--status-closed-ink);
+  border: 1px solid currentColor;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.tax-submit-btn {
+  width: 100%;
+  margin-top: 1rem;
+  min-height: 50px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  background: var(--accent-primary);
+  color: var(--accent-ink);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  box-shadow: var(--shadow-premium);
+}
+
+.tax-submit-btn:hover {
+  background: var(--accent-hover);
+}
+
+.tax-submit-btn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.tax-guide-card {
+  border-radius: var(--radius-lg, 18px);
+  border: 1px solid var(--border-soft);
+  background: var(--bg-subtle);
+  padding: 1.15rem 1.35rem;
+}
+
+.tax-guide-card h3 {
+  margin: 0 0 0.65rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+
+.tax-guide-list {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.tax-result-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 360px;
+}
+
+.tax-result-body {
+  width: 100%;
+}
+
+.tax-empty-state {
+  text-align: center;
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.tax-empty-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 999px;
+  background: var(--bg-subtle);
+  color: var(--brand-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1rem;
+}
+
+.tax-empty-state h3 {
+  margin: 0 0 0.45rem;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.tax-empty-state p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.tax-sim-banner {
+  padding: 0.65rem 0.9rem;
+  border-radius: 10px;
+  background: var(--status-warn-bg);
+  color: var(--status-warn-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 1rem;
+}
+
+.tax-result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-soft);
+  margin-bottom: 1.1rem;
+}
+
+.tax-plate-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem 0.85rem;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  color: var(--brand-primary);
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.tax-owner-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1.25rem;
+}
+
+.tax-info-box {
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background: var(--bg-page);
+  border: 1px solid var(--border-soft);
+}
+
+.tax-info-label {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 0.25rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tax-info-value {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.tax-breakdown-title {
+  margin: 0 0 0.65rem;
+  font-size: 0.98rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+
+.tax-fee-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-soft);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.tax-fee-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border-soft);
+  font-size: 0.93rem;
+}
+
+.tax-fee-row:last-child {
+  border-bottom: none;
+}
+
+.tax-fee-label {
+  color: var(--text-secondary);
+}
+
+.tax-fee-amount {
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.tax-total-row {
+  margin-top: 1rem;
+  padding: 1rem 1.15rem;
+  border-radius: 14px;
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.tax-total-label {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+}
+
+.tax-total-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  white-space: nowrap;
+}
+
+.tax-checked-meta {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+@media (max-width: 920px) {
+  .tax-check-grid {
+    grid-template-columns: 1fr;
+  }
+  .tax-result-card {
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 680px) {
+  .tax-owner-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .tax-plate-inputs {
+    grid-template-columns: 64px minmax(0, 1fr) 78px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

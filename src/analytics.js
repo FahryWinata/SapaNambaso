@@ -232,6 +232,96 @@ function buildAnalyticsReport(allEvents, query) {
     }))
   }));
 
+  // G3-Day Heatmap (12-week calendar matrix: Sen..Min x Weeks in WITA)
+  const witaDateFmt = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Makassar',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  });
+  const witaShortFmt = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    day: 'numeric',
+    month: 'short'
+  });
+  const witaFullFmt = new Intl.DateTimeFormat('id-ID', {
+    timeZone: 'Asia/Makassar',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const dayHeatmapStart = new Date(Math.min(start.getTime(), end.getTime() - 84 * 24 * 60 * 60 * 1000));
+  const dayHeatmapEvents = filterEvents(
+    allEvents,
+    dayHeatmapStart,
+    end,
+    query
+  );
+  const dailyStats = new Map();
+  for (const ev of dayHeatmapEvents) {
+    if (ev.type !== 'pageview') continue;
+    const dk = witaDateFmt.format(new Date(ev.ts));
+    let entry = dailyStats.get(dk);
+    if (!entry) {
+      entry = { sessions: new Set(), pageviews: 0 };
+      dailyStats.set(dk, entry);
+    }
+    entry.pageviews += 1;
+    if (ev.sessionId) entry.sessions.add(ev.sessionId);
+  }
+
+  const endWitaKey = witaDateFmt.format(end);
+  const [ey, em, ed] = endWitaKey.split('-').map(Number);
+  const endUtcNoon = new Date(Date.UTC(ey, em - 1, ed, 12, 0, 0));
+  const endDowMon0 = (endUtcNoon.getUTCDay() + 6) % 7;
+  const lastWeekMonday = new Date(endUtcNoon.getTime() - endDowMon0 * 24 * 60 * 60 * 1000);
+  const totalWeeks = 12;
+  const firstWeekMonday = new Date(lastWeekMonday.getTime() - (totalWeeks - 1) * 7 * 24 * 60 * 60 * 1000);
+
+  const dayAxisBottomToTop = ['Min', 'Sab', 'Jum', 'Kam', 'Rab', 'Sel', 'Sen'];
+  const weekLabels = [];
+  const dayCells = [];
+  let dayPeakCount = 0;
+  let dayPeakLabel = '';
+  let dayTotalVisits = 0;
+
+  for (let w = 0; w < totalWeeks; w++) {
+    const wkStart = new Date(firstWeekMonday.getTime() + w * 7 * 24 * 60 * 60 * 1000);
+    weekLabels.push(witaShortFmt.format(wkStart));
+    for (let dMon0 = 0; dMon0 < 7; dMon0++) {
+      const cellDate = new Date(wkStart.getTime() + dMon0 * 24 * 60 * 60 * 1000);
+      const dk = witaDateFmt.format(cellDate);
+      const stat = dailyStats.get(dk);
+      const visits = stat ? stat.sessions.size : 0;
+      const pvs = stat ? stat.pageviews : 0;
+      dayTotalVisits += visits;
+      if (visits > dayPeakCount) {
+        dayPeakCount = visits;
+        dayPeakLabel = witaFullFmt.format(cellDate);
+      }
+      const yIdx = 6 - dMon0;
+      dayCells.push({
+        x: w,
+        y: yIdx,
+        visits,
+        pageviews: pvs,
+        date: dk,
+        dateLabel: witaFullFmt.format(cellDate)
+      });
+    }
+  }
+
+  const g3DayHeatmap = {
+    days: dayAxisBottomToTop,
+    weeks: weekLabels,
+    cells: dayCells,
+    totalVisits: dayTotalVisits,
+    peakCount: dayPeakCount,
+    peakLabel: dayPeakLabel
+  };
+
   const pageviewsList = currentEvents.filter((e) => e.type === 'pageview');
   const g4Sources = countBy(pageviewsList, (e) => e.source);
   const g5Devices = countBy(pageviewsList, (e) => e.device);
@@ -302,6 +392,7 @@ function buildAnalyticsReport(allEvents, query) {
     g1Series,
     g2NewVsReturning,
     g3Heatmap,
+    g3DayHeatmap,
     g4Sources,
     g5Devices,
     g5OsBrowser,

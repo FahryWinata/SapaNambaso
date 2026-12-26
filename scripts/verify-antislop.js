@@ -49,10 +49,12 @@ const filesToCheck = [
   'src/db.js',
   'src/seed.js',
   'src/analytics.js',
+  'src/tax-service.js',
   'src/qr-svg.js',
   'src/render-public.js',
   'public/app.js',
-  'public/admin.js'
+  'public/admin.js',
+  'public/sw.js'
 ];
 
 for (const f of filesToCheck) {

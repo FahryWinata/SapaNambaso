@@ -1,6 +1,35 @@
 /*  */'use strict';
 
 (function () {
+  function isRunningStandalone() {
+    return Boolean(
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true
+    );
+  }
+
+  if (isRunningStandalone() && window.location.pathname === '/') {
+    window.location.replace('/cek-pajak');
+    return;
+  }
+
+  if (window.matchMedia) {
+    const standaloneMql = window.matchMedia('(display-mode: standalone)');
+    if (standaloneMql.addEventListener) {
+      standaloneMql.addEventListener('change', (ev) => {
+        if (ev.matches && window.location.pathname !== '/cek-pajak') {
+          window.location.replace('/cek-pajak');
+        }
+      });
+    }
+  }
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  }
+
   const htmlEl = document.documentElement;
   const announcer = document.getElementById('polite-announcer');
 
@@ -121,8 +150,8 @@
     }
   }
 
-  const savedTheme = window.localStorage.getItem('sapa_theme');
-  applyTheme(savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : 'light');
+  window.localStorage.removeItem('sapa_theme');
+  applyTheme('light');
 
   if (themeBtn) {
     themeBtn.addEventListener('click', () => {
@@ -855,6 +884,288 @@
 
     startAutoPlay();
   });
+
+  // Integrated Vehicle Tax Check Section (#cek-pajak)
+  const installTaxBtn = document.getElementById('install-tax-app-btn');
+  let deferredTaxInstallPrompt = null;
+
+  if (installTaxBtn) {
+    if (isRunningStandalone()) {
+      installTaxBtn.hidden = true;
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredTaxInstallPrompt = e;
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredTaxInstallPrompt = null;
+      installTaxBtn.hidden = true;
+    });
+
+    installTaxBtn.addEventListener('click', async () => {
+      if (deferredTaxInstallPrompt) {
+        deferredTaxInstallPrompt.prompt();
+        try {
+          const choice = await deferredTaxInstallPrompt.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            deferredTaxInstallPrompt = null;
+          }
+        } catch {
+          // Ignore prompt cancellation errors
+        }
+        return;
+      }
+      openDialogById('tax-install-dialog');
+    });
+  }
+
+  const taxForm = document.getElementById('tax-check-form');
+  if (taxForm) {
+    const prefixInput = document.getElementById('tax-plate-prefix');
+    const numberInput = document.getElementById('tax-plate-number');
+    const suffixInput = document.getElementById('tax-plate-suffix');
+    const captchaImg = document.getElementById('tax-captcha-img');
+    const captchaRefreshBtn = document.getElementById('tax-captcha-refresh');
+    const captchaInput = document.getElementById('tax-captcha-input');
+    const errorBox = document.getElementById('tax-form-error');
+    const submitBtn = document.getElementById('tax-submit-btn');
+    const resultCard = document.getElementById('tax-result-card');
+    const resultBody = document.getElementById('tax-result-body');
+
+    let currentCaptchaId = '';
+    let captchaLoading = false;
+
+    function escHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function setTaxError(msg) {
+      if (!errorBox) return;
+      if (!msg) {
+        errorBox.hidden = true;
+        errorBox.textContent = '';
+      } else {
+        errorBox.hidden = false;
+        errorBox.textContent = msg;
+      }
+    }
+
+    async function loadTaxCaptcha(clearInput = false) {
+      if (captchaLoading) return;
+      captchaLoading = true;
+      if (captchaRefreshBtn) captchaRefreshBtn.disabled = true;
+      try {
+        const res = await fetch('/api/public/tax-captcha', { cache: 'no-store' });
+        const data = await res.json();
+        if (res.ok && data.captchaId && data.imageDataUrl) {
+          currentCaptchaId = data.captchaId;
+          if (captchaImg) captchaImg.src = data.imageDataUrl;
+          if (clearInput && captchaInput) captchaInput.value = '';
+        }
+      } catch {
+        // Leave existing state if transient network error occurs
+      } finally {
+        captchaLoading = false;
+        if (captchaRefreshBtn) captchaRefreshBtn.disabled = false;
+      }
+    }
+
+    // Lazy-load CAPTCHA when section becomes visible or user clicks Cek Pajak CTA
+    const taxSectionEl = document.getElementById('cek-pajak');
+    if (taxSectionEl && 'IntersectionObserver' in window) {
+      const capObserver = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          capObserver.disconnect();
+          if (!currentCaptchaId) loadTaxCaptcha(false);
+        }
+      }, { rootMargin: '120px 0px' });
+      capObserver.observe(taxSectionEl);
+    } else {
+      loadTaxCaptcha(false);
+    }
+
+    document.querySelectorAll('[data-focus-tax="1"]').forEach((link) => {
+      link.addEventListener('click', () => {
+        if (!currentCaptchaId) loadTaxCaptcha(false);
+        setTimeout(() => {
+          if (numberInput) numberInput.focus();
+        }, 320);
+      });
+    });
+
+    if (prefixInput) {
+      prefixInput.addEventListener('input', () => {
+        prefixInput.value = prefixInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
+      });
+    }
+    if (numberInput) {
+      numberInput.addEventListener('input', () => {
+        numberInput.value = numberInput.value.replace(/[^0-9]/g, '').slice(0, 4);
+        if (numberInput.value.length === 4 && suffixInput) {
+          suffixInput.focus();
+        }
+      });
+    }
+    if (suffixInput) {
+      suffixInput.addEventListener('input', () => {
+        suffixInput.value = suffixInput.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3);
+      });
+    }
+    if (captchaInput) {
+      captchaInput.addEventListener('input', () => {
+        captchaInput.value = captchaInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+      });
+    }
+    if (captchaRefreshBtn) {
+      captchaRefreshBtn.addEventListener('click', () => {
+        setTaxError('');
+        loadTaxCaptcha(true);
+        if (captchaInput) captchaInput.focus();
+      });
+    }
+
+    function renderTaxResult(resData) {
+      if (!resultBody || !resultCard) return;
+      const ownerLbl = resultCard.getAttribute('data-owner-label') || 'Nama Pemilik';
+      const dueLbl = resultCard.getAttribute('data-due-label') || 'Masa Berlaku Pajak';
+      const stnkDueLbl = resultCard.getAttribute('data-stnk-due-label') || 'Masa Berlaku STNK';
+      const breakdownTitle = resultCard.getAttribute('data-breakdown-title') || 'Rincian Tagihan Pajak';
+      const totalLbl = resultCard.getAttribute('data-total-label') || 'Total Estimasi Tagihan';
+      const notFoundTitle = resultCard.getAttribute('data-notfound-title') || 'Data Kendaraan Tidak Ditemukan';
+      const notFoundDesc = resultCard.getAttribute('data-notfound-desc') || '';
+      const simNotice = resultCard.getAttribute('data-sim-notice') || '';
+
+      if (!resData || !resData.found) {
+        resultBody.innerHTML = `
+          <div class="tax-empty-state">
+            <div class="tax-empty-icon" aria-hidden="true">
+              <svg class="aui-lucide-icon" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+            </div>
+            <h3>${escHtml(notFoundTitle)}</h3>
+            <p><strong>${escHtml(resData?.plateDisplay || '')}</strong>: ${escHtml(notFoundDesc)}</p>
+          </div>
+        `;
+        return;
+      }
+
+      const simBannerHtml = resData.isSimulation && simNotice
+        ? `<div class="tax-sim-banner">${escHtml(simNotice)}</div>`
+        : '';
+      const statusClass = resData.isLate ? 'status-closed' : 'status-open';
+      const feeRowsHtml = (resData.items || []).map((item) => `
+        <div class="tax-fee-row">
+          <span class="tax-fee-label">${escHtml(item.label)}</span>
+          <span class="tax-fee-amount num-tabular">${escHtml(item.amountFormatted)}</span>
+        </div>
+      `).join('');
+
+      resultBody.innerHTML = `
+        <div class="tax-result-panel">
+          ${simBannerHtml}
+          <div class="tax-result-head">
+            <span class="tax-plate-badge num-tabular">${escHtml(resData.plateDisplay)}</span>
+            <span class="status-pill ${statusClass}">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>${escHtml(resData.taxStatus || 'AKTIF')}</span>
+            </span>
+          </div>
+
+          <div class="tax-owner-grid">
+            <div class="tax-info-box">
+              <span class="tax-info-label">${escHtml(ownerLbl)}</span>
+              <strong class="tax-info-value">${escHtml(resData.ownerName || '-')}</strong>
+            </div>
+            <div class="tax-info-box">
+              <span class="tax-info-label">${escHtml(dueLbl)}</span>
+              <strong class="tax-info-value num-tabular">${escHtml(resData.dueDate || '-')}</strong>
+            </div>
+            <div class="tax-info-box">
+              <span class="tax-info-label">${escHtml(stnkDueLbl)}</span>
+              <strong class="tax-info-value num-tabular">${escHtml(resData.stnkDueDate || '-')}</strong>
+            </div>
+          </div>
+
+          <h3 class="tax-breakdown-title">${escHtml(breakdownTitle)}</h3>
+          <div class="tax-fee-list">
+            ${feeRowsHtml}
+          </div>
+
+          <div class="tax-total-row">
+            <span class="tax-total-label">${escHtml(totalLbl)}</span>
+            <strong class="tax-total-value num-tabular">${escHtml(resData.totalFormatted || 'Rp 0')}</strong>
+          </div>
+          <p class="tax-checked-meta num-tabular">Diperiksa pada ${escHtml(resData.checkedAtWita || '')}</p>
+        </div>
+      `;
+    }
+
+    taxForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      setTaxError('');
+
+      const prefix = (prefixInput?.value || 'DN').trim().toUpperCase();
+      const number = (numberInput?.value || '').trim();
+      const suffix = (suffixInput?.value || '').trim().toUpperCase();
+      const captchaCode = (captchaInput?.value || '').trim().toUpperCase();
+
+      if (!/^[A-Z]{1,2}$/.test(prefix) || !/^\d{1,4}$/.test(number)) {
+        setTaxError('Mohon isi Nomor Polisi kendaraan dengan benar (contoh: DN 1234 XX).');
+        if (numberInput) numberInput.focus();
+        return;
+      }
+      if (!currentCaptchaId || captchaCode.length < 5) {
+        setTaxError('Mohon ketik 5 karakter kode CAPTCHA pada gambar.');
+        if (captchaInput) captchaInput.focus();
+        return;
+      }
+
+      const origHtml = submitBtn ? submitBtn.innerHTML : '';
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Memeriksa tagihan...';
+      }
+
+      try {
+        const res = await fetch('/api/public/tax-check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            prefix,
+            number,
+            suffix,
+            captchaId: currentCaptchaId,
+            captchaCode,
+            sessionId
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          setTaxError(data.error || 'Gagal memeriksa tagihan pajak kendaraan.');
+          if (data.refreshCaptcha) {
+            await loadTaxCaptcha(true);
+            if (captchaInput) captchaInput.focus();
+          }
+          return;
+        }
+        renderTaxResult(data.result);
+        await loadTaxCaptcha(true);
+      } catch {
+        setTaxError('Terjadi gangguan jaringan. Silakan coba beberapa saat lagi.');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = origHtml;
+        }
+      }
+    });
+  }
 
   window.addEventListener('pagehide', () => {
     const durationMs = Math.round(performance.now() - pageStart);
