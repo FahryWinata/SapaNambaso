@@ -647,7 +647,7 @@ function renderPublicPage(db, options = {}) {
   <title>${escapeHtml(taxCheck.appName || 'Cek Pajak Kendaraan SAPA NAMBASO')}</title>
   <meta name="description" content="${escapeHtml(taxCheck.sectionSubtitle || content.seo?.metaDescription || '')}">
   <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
-  <link rel="stylesheet" href="/styles.css?v=20261227e">${customThemeStyleHtml}
+  <link rel="stylesheet" href="/styles.css?v=20261227f">${customThemeStyleHtml}
 </head>
 <body class="tax-standalone-body" data-tax-standalone="1">
   <a href="#konten-utama" class="skip-link">Langsung ke pencarian pajak</a>
@@ -696,7 +696,7 @@ function renderPublicPage(db, options = {}) {
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(safeUrl(sharePreviewMedia.url))}">
   <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
-  <link rel="stylesheet" href="/styles.css?v=20261227e">${customThemeStyleHtml}
+  <link rel="stylesheet" href="/styles.css?v=20261227f">${customThemeStyleHtml}
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
 <body>

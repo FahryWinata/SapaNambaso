@@ -370,7 +370,7 @@ img {
   gap: 0.5rem;
 }
 
-.nav-tax-cta {
+.btn.nav-tax-cta {
   display: none;
   white-space: nowrap;
 }
@@ -3122,14 +3122,14 @@ dialog.glass-dialog.closing::backdrop {
   .mobile-bottom-bar {
     display: none;
   }
-
-  .nav-tax-cta {
-    display: inline-flex;
-  }
 }
 
 /* Desktop State (>= 1024px) */
 @media (min-width: 1024px) {
+  .btn.nav-tax-cta {
+    display: inline-flex;
+  }
+
   .desktop-nav {
     display: flex;
   }
