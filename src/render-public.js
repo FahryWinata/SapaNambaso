@@ -852,9 +852,6 @@ function renderPublicPage(db, options = {}) {
             <figure class="org-figure-centered">
               <img src="${escapeHtml(orgMedia.url)}" alt="${escapeHtml(orgMedia.alt)}" width="${Number(orgMedia.width) || 720}" height="${Number(orgMedia.height) || 400}" loading="lazy" decoding="async">
             </figure>
-            <div class="profile-org-actions">
-              <button type="button" id="open-pejabat-list-btn" class="btn btn-primary btn-block">Lihat Daftar Pejabat Struktural</button>
-            </div>
           </div>
         </div>
       </div>
