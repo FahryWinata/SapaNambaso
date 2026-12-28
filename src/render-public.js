@@ -205,7 +205,6 @@ function renderAnnouncementsCarouselSection(announcements, mediaList, todayIso, 
 
 function renderPublicPage(db, options = {}) {
   const isPreview = Boolean(options.preview);
-  const isTaxOnly = Boolean(options.taxOnly);
   const content = isPreview ? db.draftContent : db.publishedContent;
   const mediaList = db.media || [];
   const wita = getWitaStatus(content.hours || {});
@@ -272,7 +271,7 @@ function renderPublicPage(db, options = {}) {
     ? `<a href="#cek-pajak" class="btn btn-hero-primary btn-lg" data-focus-tax="1">${escapeHtml(content.hero?.primaryCtaLabel || taxLabel)}</a>`
     : `<a href="${escapeHtml(taxUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-hero-primary btn-lg" data-track-action="cek_pajak">${escapeHtml(content.hero?.primaryCtaLabel || taxLabel)}</a>`;
 
-  const taxCheckSectionHtml = (isIntegratedTax || isTaxOnly) ? `
+  const taxCheckSectionHtml = isIntegratedTax ? `
     <section id="cek-pajak" class="tax-check-section animate-ui-reveal" aria-labelledby="heading-cek-pajak">
       <div class="container">
         <div class="ledger-header">
@@ -612,12 +611,12 @@ function renderPublicPage(db, options = {}) {
   </div>` : '';
 
   const pwaHeadMetaHtml = `
-  <link rel="manifest" href="/manifest-cek-pajak.webmanifest">
+  <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="${escapeHtml(content.identity?.themeColor || '#0C3D7D')}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="${escapeHtml(taxCheck.appShortName || 'Cek Pajak')}">
-  <link rel="apple-touch-icon" href="/assets/pwa/cek-pajak-192.png">`;
+  <meta name="apple-mobile-web-app-title" content="${escapeHtml(taxCheck.appShortName || 'SAPA NAMBASO')}">
+  <link rel="apple-touch-icon" href="${escapeHtml(taxCheck.pwaIcon180Url || '/assets/pwa/sapa-nambaso-180.png?v=2')}">`;
 
   const taxInstallDialogHtml = `
   <dialog id="tax-install-dialog" class="civic-dialog glass-dialog" aria-labelledby="tax-install-dialog-title">
@@ -625,11 +624,10 @@ function renderPublicPage(db, options = {}) {
       <svg class="aui-lucide-icon" data-aui-icon="x" viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
     </button>
     <div class="dialog-header glass-dialog-header">
-      <h2 id="tax-install-dialog-title">${escapeHtml(taxCheck.installDialogTitle || 'Pasang Aplikasi Cek Pajak')}</h2>
+      <h2 id="tax-install-dialog-title">${escapeHtml(taxCheck.installDialogTitle || 'Pasang Aplikasi SAPA NAMBASO')}</h2>
     </div>
     <div class="dialog-body glass-dialog-body">
       <p>${escapeHtml(taxCheck.installDialogBody || '')}</p>
-      ${!isTaxOnly ? `<div style="margin-top:1rem"><a href="/cek-pajak" class="btn btn-accent">${escapeHtml(taxCheck.standaloneOpenAppLabel || 'Buka Tampilan Aplikasi Cek Pajak')}</a></div>` : ''}
     </div>
   </dialog>`;
 
@@ -637,50 +635,6 @@ function renderPublicPage(db, options = {}) {
     const customCss = buildThemeCss(content.identity?.themeColor, content.identity?.themeStyle, content.identity?.themeSecondaryColor);
     return customCss ? `\n  <style id="sapa-custom-theme">\n${customCss}\n  </style>` : '';
   })();
-
-  if (isTaxOnly) {
-    return `<!doctype html>
-<html lang="id" data-theme="light">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>${escapeHtml(taxCheck.appName || 'Cek Pajak Kendaraan SAPA NAMBASO')}</title>
-  <meta name="description" content="${escapeHtml(taxCheck.sectionSubtitle || content.seo?.metaDescription || '')}">
-  <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
-  <link rel="stylesheet" href="/styles.css?v=20261227f">${customThemeStyleHtml}
-</head>
-<body class="tax-standalone-body" data-tax-standalone="1">
-  <a href="#konten-utama" class="skip-link">Langsung ke pencarian pajak</a>
-  ${previewBanner}
-
-  <header class="site-header tax-standalone-header">
-    <div class="container header-inner">
-      <div class="brand-lockup">
-        <a href="/cek-pajak" class="brand-link" aria-label="${escapeHtml(taxCheck.appName || 'Cek Pajak Kendaraan SAPA NAMBASO')}">
-          <img src="${escapeHtml(siteLogo.url)}" alt="${escapeHtml(siteLogo.alt)}" width="${Number(siteLogo.width) || 180}" height="${Number(siteLogo.height) || 48}" class="brand-logo">
-          <span class="brand-site-name">${escapeHtml(content.identity?.siteName || 'SAPA NAMBASO')}</span>
-        </a>
-      </div>
-    </div>
-  </header>
-
-  <main id="konten-utama" tabindex="-1" class="tax-standalone-main">
-    ${taxCheckSectionHtml}
-  </main>
-
-  <footer class="tax-standalone-footer">
-    <div class="container">
-      <p>${escapeHtml(content.identity?.agencyName || 'UPTB Pendapatan Daerah Wilayah I Palu')}</p>
-    </div>
-  </footer>
-
-  ${taxInstallDialogHtml}
-  <ol id="public-toast-stack" class="public-toast-stack" aria-live="polite" aria-label="Notifikasi status pengiriman"></ol>
-  <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <script src="/app.js?v=20261227e" defer></script>
-</body>
-</html>`;
-  }
 
   return `<!doctype html>
 <html lang="id" data-theme="light">
@@ -696,7 +650,7 @@ function renderPublicPage(db, options = {}) {
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="${escapeHtml(safeUrl(sharePreviewMedia.url))}">
   <link rel="icon" href="${escapeHtml(safeUrl(content.identity?.faviconUrl || siteLogo.url))}">${pwaHeadMetaHtml}
-  <link rel="stylesheet" href="/styles.css?v=20261227f">${customThemeStyleHtml}
+  <link rel="stylesheet" href="/styles.css?v=20261228a">${customThemeStyleHtml}
   <script type="application/ld+json">${JSON.stringify(jsonLd)}</script>
 </head>
 <body>
@@ -1348,7 +1302,7 @@ function renderPublicPage(db, options = {}) {
   <ol id="public-toast-stack" class="public-toast-stack" aria-live="polite" aria-label="Notifikasi status pengiriman"></ol>
 
   <div id="polite-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
-  <script src="/app.js?v=20261227e" defer></script>
+  <script src="/app.js?v=20261228a" defer></script>
 </body>
 </html>`;
 }

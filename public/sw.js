@@ -1,10 +1,11 @@
 'use strict';
 
-const CACHE_NAME = 'sapa-cek-pajak-v1';
+const CACHE_NAME = 'sapa-nambaso-pwa-v2';
 const PRECACHE_URLS = [
-  '/cek-pajak',
-  '/assets/pwa/cek-pajak-192.png',
-  '/assets/pwa/cek-pajak-512.png'
+  '/',
+  '/assets/pwa/sapa-nambaso-180.png?v=2',
+  '/assets/pwa/sapa-nambaso-192.png?v=2',
+  '/assets/pwa/sapa-nambaso-512.png?v=2'
 ];
 
 self.addEventListener('install', (event) => {

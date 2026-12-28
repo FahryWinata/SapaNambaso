@@ -8,22 +8,6 @@
     );
   }
 
-  if (isRunningStandalone() && window.location.pathname === '/') {
-    window.location.replace('/cek-pajak');
-    return;
-  }
-
-  if (window.matchMedia) {
-    const standaloneMql = window.matchMedia('(display-mode: standalone)');
-    if (standaloneMql.addEventListener) {
-      standaloneMql.addEventListener('change', (ev) => {
-        if (ev.matches && window.location.pathname !== '/cek-pajak') {
-          window.location.replace('/cek-pajak');
-        }
-      });
-    }
-  }
-
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('/sw.js').catch(() => {});

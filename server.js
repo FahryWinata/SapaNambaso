@@ -287,36 +287,38 @@ async function handleRequest(req, res) {
   }
 
   if (req.method === 'GET' && (pathname === '/cek-pajak' || pathname === '/cek-pajak/')) {
-    const db = loadDatabase();
-    const wantsPreview = parsedUrl.searchParams.get('preview') === '1';
-    const session = getActiveSession(req);
-    const previewAllowed = wantsPreview && Boolean(session);
-    const html = renderPublicPage(db, { preview: previewAllowed, taxOnly: true });
-    sendText(res, 200, 'text/html; charset=utf-8', html);
+    sendSecurityHeaders(res);
+    res.writeHead(302, {
+      Location: '/#cek-pajak',
+      'Cache-Control': 'no-cache'
+    });
+    res.end();
     return;
   }
 
-  if (req.method === 'GET' && pathname === '/manifest-cek-pajak.webmanifest') {
+  if (req.method === 'GET' && (pathname === '/manifest.webmanifest' || pathname === '/manifest-cek-pajak.webmanifest')) {
     const db = loadDatabase();
     const c = db.publishedContent || {};
     const t = c.taxCheck || {};
+    const icon192 = t.pwaIcon192Url || '/assets/pwa/sapa-nambaso-192.png?v=2';
+    const icon512 = t.pwaIcon512Url || '/assets/pwa/sapa-nambaso-512.png?v=2';
     const manifest = {
-      id: '/cek-pajak',
-      name: t.appName || 'Cek Pajak Kendaraan SAPA NAMBASO',
-      short_name: t.appShortName || 'Cek Pajak',
-      description: t.sectionSubtitle || 'Cek tagihan pajak kendaraan bermotor wilayah Sulawesi Tengah.',
+      id: '/',
+      name: t.appName || 'SAPA NAMBASO - Layanan Samsat Palu',
+      short_name: t.appShortName || 'SAPA NAMBASO',
+      description: c.seo?.metaDescription || t.sectionSubtitle || 'Portal informasi resmi layanan Samsat Palu dan Cek Pajak Kendaraan Bermotor.',
       lang: 'id',
       dir: 'ltr',
-      start_url: '/cek-pajak',
+      start_url: '/',
       scope: '/',
       display: 'standalone',
       orientation: 'portrait-primary',
-      background_color: '#F0F9FF',
+      background_color: '#FFFFFF',
       theme_color: c.identity?.themeColor || '#0C3D7D',
       icons: [
-        { src: '/assets/pwa/cek-pajak-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-        { src: '/assets/pwa/cek-pajak-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-        { src: '/assets/pwa/cek-pajak-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
+        { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+        { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'maskable' }
       ]
     };
     sendSecurityHeaders(res);

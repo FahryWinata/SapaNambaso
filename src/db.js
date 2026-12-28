@@ -110,14 +110,31 @@ function normalizeDatabase(db) {
     if (content.seo && content.seo.sectionTitles && !content.seo.sectionTitles.announcements) {
       content.seo.sectionTitles.announcements = 'Berita, Event, dan Pengumuman';
     }
+    const rawTaxCheck = content.taxCheck || {};
+    const legacyAppName = rawTaxCheck.appName === 'Cek Pajak Kendaraan SAPA NAMBASO' ? DEFAULT_TAX_CHECK.appName : rawTaxCheck.appName;
+    const legacyShortName = rawTaxCheck.appShortName === 'Cek Pajak' ? DEFAULT_TAX_CHECK.appShortName : rawTaxCheck.appShortName;
+    const legacyInstallLabel = rawTaxCheck.installAppLabel === 'Pasang Aplikasi Cek Pajak' ? DEFAULT_TAX_CHECK.installAppLabel : rawTaxCheck.installAppLabel;
+    const legacyDialogTitle = rawTaxCheck.installDialogTitle === 'Pasang Aplikasi Cek Pajak' ? DEFAULT_TAX_CHECK.installDialogTitle : rawTaxCheck.installDialogTitle;
+    const legacyDialogBody = typeof rawTaxCheck.installDialogBody === 'string' && rawTaxCheck.installDialogBody.includes('tanpa menu lainnya')
+      ? DEFAULT_TAX_CHECK.installDialogBody
+      : rawTaxCheck.installDialogBody;
     content.taxCheck = {
       ...structuredClone(DEFAULT_TAX_CHECK),
-      ...(content.taxCheck || {}),
-      mode: content.taxCheck?.mode === 'redirect' ? 'redirect' : 'section',
-      guideItems: Array.isArray(content.taxCheck?.guideItems) && content.taxCheck.guideItems.length
-        ? content.taxCheck.guideItems.map((s) => String(s || '').trim()).filter(Boolean)
+      ...rawTaxCheck,
+      appName: legacyAppName || DEFAULT_TAX_CHECK.appName,
+      appShortName: legacyShortName || DEFAULT_TAX_CHECK.appShortName,
+      installAppLabel: legacyInstallLabel || DEFAULT_TAX_CHECK.installAppLabel,
+      installDialogTitle: legacyDialogTitle || DEFAULT_TAX_CHECK.installDialogTitle,
+      installDialogBody: legacyDialogBody || DEFAULT_TAX_CHECK.installDialogBody,
+      pwaIcon180Url: DEFAULT_TAX_CHECK.pwaIcon180Url,
+      pwaIcon192Url: DEFAULT_TAX_CHECK.pwaIcon192Url,
+      pwaIcon512Url: DEFAULT_TAX_CHECK.pwaIcon512Url,
+      mode: rawTaxCheck.mode === 'redirect' ? 'redirect' : 'section',
+      guideItems: Array.isArray(rawTaxCheck.guideItems) && rawTaxCheck.guideItems.length
+        ? rawTaxCheck.guideItems.map((s) => String(s || '').trim()).filter(Boolean)
         : [...DEFAULT_TAX_CHECK.guideItems]
     };
+    delete content.taxCheck.standaloneOpenAppLabel;
   }
   if (Array.isArray(db.media)) {
     const existingIds = new Set(db.media.map((m) => m.id));
